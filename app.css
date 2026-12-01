@@ -206,7 +206,7 @@
 .gaming-item{border-bottom:1px solid #b8614e24}.gaming-item .center-row{border:0}
 .gaming-switch{display:flex;align-items:center;justify-content:center;flex:none;width:52px;min-height:44px;cursor:pointer}.gaming-switch input{position:absolute;opacity:0}.gaming-switch span{position:relative;width:42px;height:24px;border:1px solid #b76d66;border-radius:20px;background:#d5b5aa;transition:background .15s}.gaming-switch span:after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff8e9;box-shadow:0 1px 2px #850e0855;transition:transform .15s}.gaming-switch input:checked+span{background:#ffd52c;border-color:var(--fp-ink)}.gaming-switch input:checked+span:after{transform:translateX(18px)}.gaming-switch input:focus-visible+span{outline:2px solid var(--fp-ink);outline-offset:2px}
 .gaming-details{padding:0 12px 10px}.gaming-stepper{display:flex;align-items:center;gap:8px}.gaming-stepper .ui-btn{min-width:44px;padding:4px}.gaming-stepper .ui-btn:disabled{opacity:.45;cursor:not-allowed}.gaming-stepper span{min-width:65px;text-align:center;font-weight:800}.gaming-times{display:flex;gap:8px}.gaming-times label{flex:1;min-width:0;color:var(--fp-muted);font-size:12px;font-weight:800}.gaming-times input{display:block;margin-top:4px;padding:4px}.gaming-money{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--fp-muted)}.gaming-money input{flex:1}.gaming-actions{display:flex;gap:8px;margin-top:10px}.gaming-actions .ui-btn{flex:1;min-width:0}
-.betting-summary{font-size:max(12px,1.4cqw);color:var(--fp-text)}.betting-progress-label{display:flex;justify-content:space-between;gap:8px}.betting-progress{height:10px;margin-top:6px;overflow:hidden;border:1px solid #d8a99c;border-radius:10px;background:#f1d5c6}.betting-progress span{display:block;height:100%;background:var(--fp-gold-surface)}.betting-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}.betting-footer strong{font-variant-numeric:tabular-nums}.betting-remove{display:block;width:100%;margin-top:8px}.betting-remove:disabled{opacity:.5;cursor:not-allowed}.betting-remove-note{margin:6px 0 0;color:var(--fp-muted);font-size:12px;line-height:1.35}.betting-remove-note[hidden]{display:none}
+.betting-summary{font-size:max(12px,1.4cqw);color:var(--fp-text)}.betting-progress-label{display:flex;justify-content:space-between;gap:8px}.betting-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}.betting-footer strong{font-variant-numeric:tabular-nums}.betting-remove{display:block;width:100%;margin-top:8px}.betting-remove:disabled{opacity:.5;cursor:not-allowed}.betting-remove-note{margin:6px 0 0;color:var(--fp-muted);font-size:12px;line-height:1.35}.betting-remove-note[hidden]{display:none}
 .gaming-times select{display:block;margin-top:4px;padding:4px;font-size:max(12px,1.4cqw)}
 .gaming-block{width:100%;border:0;background:transparent;text-align:left;cursor:pointer}.gaming-block:hover{background:#ffc6c466}.gaming-block .ui-icon{width:20px;height:20px;flex:none}.gaming-block:focus-visible{outline:2px solid var(--fp-ink);outline-offset:-3px}
 .ui-overlay[data-dialog="Block My Account"] .ui-card{width:68%;height:90%;max-width:700px}
@@ -483,3 +483,81 @@
 .gaming-help-links div,.welcome-links div{padding:6px 0;color:var(--fp-text);font:700 max(12px,1.3cqw)/1.4 var(--fp-font);overflow-wrap:anywhere}
 .gaming-help-links div+div{border-top:1px solid #b8614e24}
 .gaming-help-links div a{display:inline;min-height:0;padding:0;font:inherit;font-weight:800}
+
+.betting-limit-value{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}.betting-reached{padding:2px 7px;border-radius:8px;background:#ffe1c8;color:var(--fp-ink);font-size:11px;font-weight:900}
+
+.cashback-coin {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: max(32px, 4.5cqw);
+  height: max(32px, 4.5cqw);
+  text-shadow: none;
+}
+.cashback-coin::before, .cashback-coin::after {
+  content: "";
+  position: absolute;
+  width: 65%;
+  height: 65%;
+  border: 1.5px solid #71300f;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fff6a4, #ffbf26 62%, #e47a10);
+  box-shadow: inset 0 2px #fff5c8, 0 2px #aa480b;
+  z-index: -1;
+}
+.cashback-coin::before { top: 3%; right: 2%; }
+.cashback-coin::after { bottom: 9%; left: 2%; }
+.cashback-coin span {
+  justify-self: start;
+  margin-left: 18%;
+  margin-top: 15%;
+  color: #8b340b;
+  font: 900 max(16px, 2.1cqw)/1 var(--fp-font);
+  text-shadow: 0 1px #fff4a0;
+}
+.ui-overlay[data-dialog="Daily Cashback Rewards"] .ui-card { width: min(88%, 940px); }
+.ui-overlay[data-dialog="Daily Cashback Rewards"] .ui-card-header {
+  background: linear-gradient(#ff8842, #e84016);
+}
+.cashback-periods { margin-bottom: 8px; }
+.cashback-table {
+  width: 100%;
+  border-spacing: 0;
+  overflow: hidden;
+  border: 1px solid var(--fp-outline);
+  border-radius: 10px;
+  background: var(--fp-cream-surface);
+  text-align: center;
+  font: 800 max(12px, 1.55cqw)/1.25 var(--fp-font);
+}
+.cashback-table th, .cashback-table td {
+  padding: clamp(4px, 1cqw, 14px);
+  border-bottom: 1px solid #ad56384a;
+}
+.cashback-table thead { background: linear-gradient(#ffd27c, #ffa44f); color: var(--fp-ink); }
+.cashback-table tbody tr:last-child { background: #ffe4b8; }
+.cashback-table tbody tr:last-child > * { border-bottom: 0; }
+.cashback-details {
+  display: block;
+  width: min(100%, max(120px, 26cqw));
+  margin: 8px auto 0;
+}
+
+.ui-overlay[data-dialog="Daily Cashback Rewards"] h2 {
+  font-size: max(18px, 3cqw);
+  font-style: italic;
+  white-space: normal;
+  color: #fff5d4;
+  text-shadow: 0 2px #913009, 0 3px #913009;
+}
+.cashback-payout {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 0 0 8px 8px;
+  background: #a93812;
+  color: #fff6e8;
+  text-align: center;
+  font: 800 max(11px, 1.3cqw)/1.3 var(--fp-font);
+}
+.cashback-table { border-radius: 10px 10px 0 0; }

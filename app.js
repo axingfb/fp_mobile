@@ -48,9 +48,19 @@
   let savedGaming;
   try { savedGaming = {...gamingDefaults, ...JSON.parse(localStorage.fpResponsibleGaming || '{}')}; } catch { savedGaming = {...gamingDefaults}; }
   let gamingDraft = {...savedGaming};
+  const localDay = timestamp => { const date = new Date(timestamp); return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`; };
+  const resetBettingDay = () => {
+    if (!savedGaming.bettingStartedAt) return false;
+    const today = localDay(Date.now());
+    if ((savedGaming.bettingDay || localDay(savedGaming.bettingStartedAt)) === today) return false;
+    savedGaming.bettingSpent = gamingDraft.bettingSpent = 0;
+    savedGaming.bettingDay = gamingDraft.bettingDay = today;
+    localStorage.fpResponsibleGaming = JSON.stringify(savedGaming);
+    return true;
+  };
   window.addEventListener('filplay:bet-limit-reached', () => {
-    if (savedGaming.lossEnabled && Number(savedGaming.loss) > 0) { savedGaming.bettingSpent = Number(savedGaming.loss); gamingDraft.bettingSpent = savedGaming.bettingSpent; localStorage.fpResponsibleGaming = JSON.stringify(savedGaming); }
-    shell('Betting Limit Reached', `<p class="confirm-message">Bet failed. You have reached your daily betting limit.</p><div class="confirm-actions"><button type="button" class="ui-btn" id="bet-limit-ok">Okay</button><button type="button" class="ui-btn primary" id="bet-limit-settings">View Settings</button></div>`);
+    if (savedGaming.lossEnabled && Number(savedGaming.loss) > 0) { savedGaming.bettingSpent = Number(savedGaming.loss); gamingDraft.bettingSpent = savedGaming.bettingSpent; savedGaming.bettingDay = gamingDraft.bettingDay = localDay(Date.now()); localStorage.fpResponsibleGaming = JSON.stringify(savedGaming); }
+    shell('Betting Limit Reached', `<p class="confirm-message">Bet failed. You have reached your daily betting limit.</p><div class="confirm-actions"><button type="button" class="ui-btn" id="bet-limit-ok">OK</button><button type="button" class="ui-btn primary" id="bet-limit-settings">View Settings</button></div>`);
     card.querySelector('#bet-limit-ok').onclick = () => closeDialog();
     card.querySelector('#bet-limit-settings').onclick = () => { accountSection = 'responsible'; responsibleScroll = 0; navigate('/account'); };
   });
@@ -128,7 +138,7 @@
     if (['#/account/block-confirm', '#/account/faq', '#/account/terms', '#/account/update-version', '#/account/fund-verify', '#/account/login-password', '#/account/wallet-password', '#/account/kyc'].includes(location.hash)) { navigate('/account'); return; }
     closeDialog();
     if(walletOrigin && location.hash === '#/account'){walletOrigin=false;navigate(`/wallet?mode=${walletMode}&channel=${walletChannel}`);return;}
-    if (/^#\/(account|login|logout|keyboard)(\/|$)/.test(location.hash)) navigate('/');
+    if (/^#\/(account|login|logout|keyboard|cashback)(\/|$)/.test(location.hash)) navigate('/');
   }
   function shell(title, body, preserveKeyboard = false) {
     const content = `<header class="ui-card-header"><h2 id="dialog-title">${title}</h2><button type="button" class="ui-icon-button ui-close" aria-label="Close">${icon('close')}</button></header><div class="ui-card-body">${body}</div>`;
@@ -298,6 +308,7 @@
       };
       if (!funds && transactionScroll) { content.scrollTop = transactionScroll; transactionScroll = 0; }
     } else if (accountSection === 'responsible') {
+      resetBettingDay();
       const timePicker = key => {
         const value = gamingDraft[key] || '00:00';
         const [hour, minute] = value.split(':');
@@ -308,9 +319,10 @@
       const toggle = (key, label, disabled = false) => `<label class="gaming-switch"><input type="checkbox" role="switch" data-gaming-toggle="${key}" aria-label="${label}" ${gamingDraft[key] ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span aria-hidden="true"></span></label>`;
       const bettingSpent = Math.min(Number(savedGaming.loss) || 0, Math.max(0, Number(savedGaming.bettingSpent) || 0));
       const formatMoney = value => Number(value).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-      const removalAt = new Date((savedGaming.bettingStartedAt || 0) + 86400000);
+      const startedAt = new Date(savedGaming.bettingStartedAt || 0);
+      const removalAt = new Date(startedAt.getFullYear(), startedAt.getMonth(), startedAt.getDate() + 1);
       const removalDate = `${removalAt.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit', hour12:true})} ${removalAt.toLocaleDateString('en-US', {month:'2-digit', day:'2-digit', year:'numeric'})}`;
-      const bettingDetails = bettingActive ? `<div class="gaming-details betting-summary"><div class="betting-progress-label"><span>Betting progress</span><strong>PHP ${formatMoney(bettingSpent)} / ${formatMoney(savedGaming.loss)}</strong></div><div class="betting-progress" role="progressbar" aria-label="Betting progress" aria-valuemin="0" aria-valuemax="${Number(savedGaming.loss)}" aria-valuenow="${bettingSpent}"><span style="width:${bettingSpent / Number(savedGaming.loss) * 100}%"></span></div><div class="betting-footer"><span>Time remaining</span><strong id="betting-countdown"></strong></div><button type="button" class="ui-btn betting-remove" id="betting-remove" disabled>Remove</button><p class="betting-remove-note" id="betting-remove-note">Removal pending after ${removalDate}. The limit remains active until removal is complete.</p></div>` : gamingDraft.lossEnabled ? `<div class="gaming-details"><label class="gaming-money"><span>PHP</span><input class="custom-field" type="text" inputmode="none" autocomplete="off" aria-label="Daily betting limit in PHP" data-gaming-field="loss" value="${gamingDraft.loss}"></label></div>` : '';
+      const bettingDetails = bettingActive ? `<div class="gaming-details betting-summary"><div class="betting-progress-label"><span>Limit</span><span class="betting-limit-value"><strong>PHP ${formatMoney(savedGaming.loss)}</strong>${bettingSpent >= Number(savedGaming.loss) ? '<span class="betting-reached">Limit reached</span>' : ''}</span></div><div class="betting-footer"><span>Time remaining</span><strong id="betting-countdown"></strong></div><button type="button" class="ui-btn betting-remove" id="betting-remove" disabled>Remove</button><p class="betting-remove-note" id="betting-remove-note">You can remove this limit from ${removalDate}. The limit remains active until removal is complete.</p></div>` : gamingDraft.lossEnabled ? `<div class="gaming-details"><label class="gaming-money"><span>PHP</span><input class="custom-field" type="text" inputmode="none" autocomplete="off" aria-label="Daily betting limit in PHP" data-gaming-field="loss" value="${gamingDraft.loss}"></label></div>` : '';
       content.innerHTML = `<div class="center-list gaming-list">
         <div class="gaming-item">${row('Daily Gaming Duration', toggle('durationEnabled', 'Daily Gaming Duration'))}${gamingDraft.durationEnabled ? `<div class="gaming-details"><div class="gaming-stepper"><button type="button" class="ui-btn" data-step="-1" aria-label="Decrease hours" ${gamingDraft.hours <= 1 ? 'disabled' : ''}>−</button><span>${gamingDraft.hours} ${gamingDraft.hours === 1 ? 'Hour' : 'Hours'}</span><button type="button" class="ui-btn" data-step="1" aria-label="Increase hours">+</button></div></div>` : ''}</div>
         <div class="gaming-item">${row('Daily Gaming Schedule', toggle('scheduleEnabled', 'Daily Gaming Schedule'))}${gamingDraft.scheduleEnabled ? `<div class="gaming-details"><div class="gaming-times">${['start', 'end'].map(key => `<div class="gaming-time-field"><span>${key === 'start' ? 'Start' : 'End'}</span><button type="button" class="custom-field time-trigger" data-time-trigger="${key}" aria-expanded="${openTime === key}">${gamingDraft[key] || 'Select time'}</button></div>`).join('')}</div>${openTime ? timePicker(openTime) : ''}</div>` : ''}</div>
@@ -349,7 +361,10 @@
         const updateBettingClock = () => {
           if (!content.isConnected) { clearInterval(bettingTimer); return; }
           const elapsed = Date.now() - savedGaming.bettingStartedAt;
-          const remaining = Math.max(0, Math.ceil((86400000 - elapsed) / 1000));
+          if (resetBettingDay()) { redraw(); return; }
+          const now = new Date();
+          const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+          const remaining = Math.max(0, Math.ceil((midnight.getTime() - now.getTime()) / 1000));
           content.querySelector('#betting-countdown').textContent = `${String(Math.floor(remaining / 3600)).padStart(2, '0')}:${String(Math.floor(remaining % 3600 / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
           const wait = Math.max(0, Math.ceil((30000 - elapsed) / 1000));
           content.querySelector('#betting-remove').disabled = wait > 0;
@@ -368,12 +383,12 @@
       content.querySelector('#gaming-confirm').onclick = () => {
         if (gamingDraft.lossEnabled && !(Number(gamingDraft.loss) > 0)) { toast('Enter a betting limit greater than 0'); return; }
         const save = () => {
-          if (gamingDraft.lossEnabled && !bettingActive) { gamingDraft.bettingStartedAt = Date.now(); gamingDraft.bettingSpent = 0; }
+          if (gamingDraft.lossEnabled && !bettingActive) { gamingDraft.bettingStartedAt = Date.now(); gamingDraft.bettingDay = localDay(gamingDraft.bettingStartedAt); gamingDraft.bettingSpent = 0; }
           savedGaming = {...gamingDraft}; localStorage.fpResponsibleGaming = JSON.stringify(savedGaming);
           window.dispatchEvent(new CustomEvent('filplay:responsible-gaming-save', {detail: {...savedGaming}})); toast('Settings saved'); account();
         };
         if (gamingDraft.lossEnabled && !bettingActive) {
-          shell('Confirm Betting Limit', `<p class="confirm-message">After setting a Daily Betting Limit, you cannot remove it during the 24-hour cooling-off period.</p><div class="confirm-actions"><button type="button" class="ui-btn" id="limit-cancel">Cancel</button><button type="button" class="ui-btn primary" id="limit-confirm">Confirm</button></div>`);
+          shell('Confirm Betting Limit', `<p class="confirm-message">After setting a Daily Betting Limit, you cannot remove it until tomorrow.</p><div class="confirm-actions"><button type="button" class="ui-btn" id="limit-cancel">Cancel</button><button type="button" class="ui-btn primary" id="limit-confirm">Confirm</button></div>`);
           card.querySelector('.ui-close').onclick = account;
           card.querySelector('#limit-cancel').onclick = account;
           card.querySelector('#limit-confirm').onclick = save;
@@ -779,6 +794,41 @@
     page.querySelectorAll('.tourney-game-list a').forEach(a=>a.onclick=()=>sessionStorage.fpGameReturn='#/tourney');
   }
   let promoIndex = 0, depositIndex = 0;
+  function cashback() {
+    shell('Daily Cashback Rewards', `<div class="confirm-actions cashback-periods" aria-label="Cashback period">
+      <button type="button" class="ui-btn primary" aria-pressed="true">Today</button>
+      <button type="button" class="ui-btn" aria-pressed="false">Yesterday</button>
+    </div>
+    <table class="cashback-table">
+      <thead><tr><th scope="col">Category</th><th scope="col">Bet</th><th scope="col">Rebate Bonus</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Selected Slot Games (1%)</th><td>₱0</td><td>₱0</td></tr>
+        <tr><th scope="row">Slot (0.5%)</th><td>₱0</td><td>₱0</td></tr>
+        <tr><th scope="row">Total</th><td>₱0</td><td>₱0</td></tr>
+      </tbody>
+    </table>
+    <p class="cashback-payout" role="status"></p>
+    <button type="button" class="ui-btn primary cashback-details">Details</button>`);
+    const periods = [...card.querySelectorAll('.cashback-periods button')];
+    const table = card.querySelector('.cashback-table');
+    const payout = card.querySelector('.cashback-payout');
+    const selectPeriod = selected => {
+      periods.forEach(button => {
+        button.classList.toggle('primary', button === selected);
+        button.setAttribute('aria-pressed', String(button === selected));
+      });
+      payout.textContent = selected === periods[0]
+        ? 'Data updates every 10 minutes. Bonuses will be distributed the following day at 2 PM.'
+        : 'Cashback Bonus will be distributed at 2 PM.';
+      table.setAttribute('aria-label', selected.textContent + ' cashback');
+    };
+    selectPeriod(periods[0]);
+    periods.forEach(button => button.onclick = () => selectPeriod(button));
+    card.querySelector('.cashback-details').onclick = () => {
+      promoIndex = 1;
+      navigate('/promos');
+    };
+  }
   function promos() {
     stage.querySelectorAll('.secondary-page').forEach(page => page.remove());
     secondary('Promos', '/');
@@ -891,7 +941,8 @@
     const route = location.hash.slice(1);
     if (waitForGuestLobby(route)) return;
     if(walletOrigin && route.startsWith('/account') && route !== '/account/kyc') walletPage();
-    if (route === '/promos') promos();
+    if (route === '/cashback') cashback();
+    else if (route === '/promos') promos();
     else if (route === '/tourney') tourney();
     else if (route.split('?')[0] === '/bag') { const tab = new URLSearchParams(route.split('?')[1]).get('tab'); bagTab = ['available','in_use','ended'].includes(tab) ? tab : 'available'; bag(); }
     else if (route.split('?')[0] === '/wallet') { const params = new URLSearchParams(route.split('?')[1]); walletMode = params.get('mode') === 'withdraw' ? 'withdraw' : 'deposit'; const channels = walletMode === 'deposit' ? ['GCash','QRPH','MAYA'] : ['BANK','MAYA','GCash']; walletChannel = channels.includes(params.get('channel')) ? params.get('channel') : channels.includes(walletChannel) ? walletChannel : 'GCash'; walletOrigin = false; walletPage(); if(walletResume && walletAmount && walletAmounts[walletMode].includes(walletAmount)){walletResume=false;walletConfirm();}else walletResume=false; }
