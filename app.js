@@ -868,18 +868,29 @@
   }
   let promoIndex = 0, depositIndex = 0;
   function cashback() {
+    const categories = [
+      ['Selected Slot Games from Participating Providers', 1, 12500000, 10800000],
+      ['Slot', 0.5, 780000, 640000],
+      ['Casino', 0.5, 240000, 320000],
+      ['Poker', 0.5, 86000, 72000],
+      ['Bingo', 0.5, 48000, 36000],
+      ['Fishing', 0.5, 32000, 44000],
+    ];
+    const peso = amount => '₱' + amount.toLocaleString('en-PH');
+    const row = (label, bet, bonus) =>
+      `<tr><th scope="row"><span class="cashback-category">${label}</span></th><td>${peso(bet)}</td><td>${peso(bonus)}</td></tr>`;
+
     shell('Daily 1% Unlimited Rebate!', `<div class="confirm-actions cashback-periods" aria-label="Cashback period">
       <button type="button" class="ui-btn primary" aria-pressed="true">Today</button>
       <button type="button" class="ui-btn" aria-pressed="false">Yesterday</button>
     </div>
-    <table class="cashback-table">
-      <thead><tr><th scope="col">Category</th><th scope="col">Bet</th><th scope="col">Rebate Bonus</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Selected Slot Games (1%)</th><td>₱0</td><td>₱0</td></tr>
-        <tr><th scope="row">Slot (0.5%)</th><td>₱0</td><td>₱0</td></tr>
-        <tr><th scope="row">Total</th><td>₱0</td><td>₱0</td></tr>
-      </tbody>
-    </table>
+    <div class="cashback-scroll" role="region" tabindex="0" aria-label="Rebate breakdown">
+      <table class="cashback-table">
+        <thead><tr><th scope="col">Category</th><th scope="col">Bet</th><th scope="col">Rebate Bonus</th></tr></thead>
+        <tbody></tbody>
+        <tfoot></tfoot>
+      </table>
+    </div>
     <p class="cashback-payout" role="status"></p>
     <button type="button" class="ui-btn primary cashback-details">Details</button>`);
     const periods = [...card.querySelectorAll('.cashback-periods button')];
@@ -893,7 +904,19 @@
       payout.textContent = selected === periods[0]
         ? 'Data updates every 10 minutes. Bonuses will be distributed the following day at 4 AM.'
         : 'Cashback Bonus will be distributed at 4 AM.';
-      table.setAttribute('aria-label', selected.textContent + ' cashback');
+      const today = selected === periods[0];
+      let totalBet = 0;
+      let totalBonus = 0;
+      table.tBodies[0].innerHTML = categories.map(([label, rate, todayBet, yesterdayBet]) => {
+        const bet = today ? todayBet : yesterdayBet;
+        const bonus = bet * rate / 100;
+        totalBet += bet;
+        totalBonus += bonus;
+        return row(`${label} (${rate}%)`, bet, bonus);
+      }).join('');
+      table.tFoot.innerHTML = row('Total', totalBet, totalBonus);
+      table.parentElement.scrollTop = 0;
+      table.setAttribute('aria-label', selected.textContent + ' rebate');
     };
     selectPeriod(periods[0]);
     periods.forEach(button => button.onclick = () => selectPeriod(button));
