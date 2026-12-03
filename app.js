@@ -116,7 +116,26 @@
   }
   sync();
 
+  let gameWalletRoute = null;
+  const routeHash = () => gameWalletRoute ? '#' + gameWalletRoute : location.hash;
+
+  function closeGameWallet(restoreFocus = true) {
+    gameWalletRoute = null;
+    walletOrigin = walletResume = false;
+    walletAmount = null;
+    stage.classList.remove('game-wallet-open');
+    stage.querySelector('.detail').inert = false;
+    renderRoute();
+    if (restoreFocus) stage.querySelector('.game-menu-button')?.focus();
+  }
+
   function navigate(path) {
+    if (gameWalletRoute) {
+      if (path === '/') { closeGameWallet(); return; }
+      gameWalletRoute = path;
+      renderRoute();
+      return;
+    }
     if (location.hash === '#' + path) renderRoute();
     else location.hash = path;
   }
@@ -128,17 +147,21 @@
     if (restore && opener?.isConnected) opener.focus({preventScroll: true});
   }
   function dismiss() {
-    if (location.hash === '#/account/update-version' && overlay.dataset.requiredUpdate === 'true') return;
+    if (gameWalletRoute === '/login') {
+      navigate(`/wallet?mode=deposit&channel=${walletChannel}`);
+      return;
+    }
+    if (routeHash() === '#/account/update-version' && overlay.dataset.requiredUpdate === 'true') return;
     if (['Responsible Gaming', 'Access Restricted', 'Notice'].includes(overlay.dataset.dialog)) return;
-    if (fromSecurityRequirements && ['#/account/kyc', '#/account/wallet-password'].includes(location.hash)) { fromSecurityRequirements = false; navigate('/account/security-requirements'); return; }
-    if (location.hash === '#/account/remove-fund' || location.hash === '#/account/remove-verify') { pendingRemoval = null; navigate('/account'); return; }
-    if (location.hash.split('?')[0] === '#/account/transaction-detail') { navigate('/account'); return; }
-    if (location.hash === '#/account/add-fund') { navigate('/account'); return; }
-    if (location.hash === '#/account/security-requirements') { navigate('/account'); return; }
-    if (['#/account/block-confirm', '#/account/faq', '#/account/terms', '#/account/update-version', '#/account/fund-verify', '#/account/login-password', '#/account/wallet-password', '#/account/kyc'].includes(location.hash)) { navigate('/account'); return; }
+    if (fromSecurityRequirements && ['#/account/kyc', '#/account/wallet-password'].includes(routeHash())) { fromSecurityRequirements = false; navigate('/account/security-requirements'); return; }
+    if (routeHash() === '#/account/remove-fund' || routeHash() === '#/account/remove-verify') { pendingRemoval = null; navigate('/account'); return; }
+    if (routeHash().split('?')[0] === '#/account/transaction-detail') { navigate('/account'); return; }
+    if (routeHash() === '#/account/add-fund') { navigate('/account'); return; }
+    if (routeHash() === '#/account/security-requirements') { navigate('/account'); return; }
+    if (['#/account/block-confirm', '#/account/faq', '#/account/terms', '#/account/update-version', '#/account/fund-verify', '#/account/login-password', '#/account/wallet-password', '#/account/kyc'].includes(routeHash())) { navigate('/account'); return; }
     closeDialog();
-    if(walletOrigin && location.hash === '#/account'){walletOrigin=false;navigate(`/wallet?mode=${walletMode}&channel=${walletChannel}`);return;}
-    if (/^#\/(account|login|logout|keyboard|cashback)(\/|$)/.test(location.hash)) navigate('/');
+    if(walletOrigin && routeHash() === '#/account'){walletOrigin=false;navigate(`/wallet?mode=${walletMode}&channel=${walletChannel}`);return;}
+    if (/^#\/(account|login|logout|keyboard|cashback)(\/|$)/.test(routeHash())) navigate('/');
   }
   function shell(title, body, preserveKeyboard = false) {
     const content = `<header class="ui-card-header"><h2 id="dialog-title">${title}</h2><button type="button" class="ui-icon-button ui-close" aria-label="Close">${icon('close')}</button></header><div class="ui-card-body">${body}</div>`;
@@ -149,7 +172,7 @@
       overlay.innerHTML = `<section class="ui-card">${content}</section>`;
       card = overlay.querySelector('.ui-card');
     }
-    if(title !== 'KYC verify' && (walletOrigin || location.hash.startsWith('#/wallet'))) card.classList.add('wallet-flow');
+    if(title !== 'KYC verify' && (walletOrigin || routeHash().startsWith('#/wallet'))) card.classList.add('wallet-flow');
     overlay.classList.add('open');
     overlay.dataset.dialog = title;
     overlay.setAttribute('aria-labelledby', 'dialog-title');
@@ -415,7 +438,7 @@
     }
   }
   function showTransactionDetail() {
-    const recordId = new URLSearchParams(location.hash.split('?')[1]).get('id');
+    const recordId = new URLSearchParams(routeHash().split('?')[1]).get('id');
     if (recordId) { transactionDetail = withdrawalRecords.find(record => record.id === recordId) || null; if(transactionDetail){accountSection='transactions';transactionTab='Withdrawal';} }
     if (!transactionDetail) { navigate('/account'); return; }
     const record = transactionDetail;
@@ -585,7 +608,7 @@
       const track = view.querySelector('.download-track'), fill = view.querySelector('.download-fill'), percent = view.querySelector('.download-percent');
       let progress = 0;
       const timer = setInterval(() => {
-        if (!view.isConnected || location.hash !== '#/account/update-version') { clearInterval(timer); return; }
+        if (!view.isConnected || routeHash() !== '#/account/update-version') { clearInterval(timer); return; }
         progress = Math.min(100, progress + 5);
         track.setAttribute('aria-valuenow', String(progress)); fill.style.width = `${progress}%`; percent.textContent = `${progress}%`;
         if (progress === 100) { clearInterval(timer); view.querySelector('#download-label').textContent = 'Download complete'; view.insertAdjacentHTML('beforeend', '<div class="confirm-actions"><button type="button" class="ui-btn primary" id="download-done">Done</button></div>'); view.querySelector('#download-done').onclick = back; }
@@ -651,7 +674,33 @@
   // Wallet remains local-only; no production finance requests are made.
   let walletMode = 'deposit', walletChannel = 'GCash', walletAmount = null, walletQty = 1;
   let walletBonus = true, walletAccount = '', walletOrigin = false, walletResume = false;
-  const walletBalance = 1000;
+  let walletBalance = 1000;
+  let pendingLobbyBalance;
+  const balanceFrames = new WeakMap();
+  const balanceFormat = new Intl.NumberFormat('en-PH', {
+    minimumFractionDigits: 2, maximumFractionDigits: 2,
+  });
+
+  function animateWalletBalance(element, from, to) {
+    if (!element) return;
+    cancelAnimationFrame(balanceFrames.get(element));
+    const draw = value => { element.textContent = balanceFormat.format(value); };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      draw(to);
+      return;
+    }
+
+    draw(from);
+    const start = performance.now();
+    const tick = now => {
+      const progress = Math.min(1, (now - start) / 850);
+      draw(from + (to - from) * (1 - (1 - progress) ** 3));
+      if (progress < 1 && element.isConnected) {
+        balanceFrames.set(element, requestAnimationFrame(tick));
+      }
+    };
+    balanceFrames.set(element, requestAnimationFrame(tick));
+  }
   const walletAmounts = {deposit: [20,50,100,300,500,1000,3000,5000,10000,30000,50000], withdraw: [100,200,500,1000,2000,5000,10000,50000]};
   const walletMoney = value => '₱' + value.toLocaleString('en-US');
   const walletFree = amount => amount < 50 ? 5 : amount < 500 ? 10 : amount < 1000 ? 50 : amount < 3000 ? 100 : 200;
@@ -668,9 +717,23 @@
   function walletPage() {
     secondary('Wallet', '/');
     const page = stage.querySelector('.secondary-page'); page.classList.add('wallet-page');
-    page.querySelector('header').insertAdjacentHTML('beforeend', `<div class="wallet-header-actions"><span class="wallet-balance"><img src="assets/wallet/header-coin.png" alt=""><b>${walletBalance.toFixed(2)}</b></span>${[['support','Customer Service','cs-icon.svg'],['transactions','Transactions','txs-icon.svg'],['funds','Fund Accounts','fund-icon.svg']].map(([action,label,image])=>`<button type="button" data-wallet-action="${action}" aria-label="${label}"><img src="assets/wallet/${image}" alt=""></button>`).join('')}</div>`);
+    page.querySelector('header').insertAdjacentHTML('beforeend', `<div class="wallet-header-actions"><span class="wallet-balance"><img src="assets/wallet/header-coin.png" alt=""><b>${balanceFormat.format(walletBalance)}</b></span>${[['support','Customer Service','cs-icon.svg'],['transactions','Transactions','txs-icon.svg'],['funds','Fund Accounts','fund-icon.svg']].map(([action,label,image])=>`<button type="button" data-wallet-action="${action}" aria-label="${label}"><img src="assets/wallet/${image}" alt=""></button>`).join('')}</div>`);
+    if (gameWalletRoute) {
+      page.setAttribute('role', 'dialog');
+      page.setAttribute('aria-modal', 'true');
+      page.setAttribute('aria-label', 'Deposit');
+      page.querySelector('h2').textContent = 'Deposit';
+      const close = page.querySelector('.ui-back');
+      close.className = 'ui-icon-button game-wallet-close';
+      close.setAttribute('aria-label', 'Close Deposit');
+      close.innerHTML = icon('close');
+      page.querySelectorAll('[data-wallet-action]').forEach(button => button.remove());
+      page.querySelector('.secondary-header').append(close);
+      close.focus();
+    }
     const channels = walletMode === 'deposit' ? ['GCash','QRPH','MAYA'] : ['BANK','MAYA','GCash'];
     page.insertAdjacentHTML('beforeend', `<nav class="wallet-channels" aria-label="Payment channel">${channels.map(channel=>`<button type="button" class="ui-btn ${walletChannel===channel?'primary':''}" data-wallet-channel="${channel}" aria-pressed="${walletChannel===channel}"><img src="${walletChannelImage(channel)}" alt="${channel}">${['BANK','MAYA','QRPH'].includes(channel)?`<span>${channel}</span>`:''}</button>`).join('')}</nav><div class="wallet-layout"><nav class="wallet-modes" aria-label="Wallet action">${[['deposit','Deposit'],['withdraw','Withdrawal']].map(([id,label])=>`<button type="button" class="ui-btn ${walletMode===id?'primary':''}" data-wallet-mode="${id}" aria-pressed="${walletMode===id}">${label}</button>`).join('')}</nav><div class="wallet-grid">${walletAmounts[walletMode].map(amount=>walletCard(amount)).join('')}</div></div>`);
+    if (gameWalletRoute) page.querySelector('.wallet-modes').remove();
     page.querySelectorAll('[data-wallet-mode]').forEach(button=>button.onclick=()=>{walletMode=button.dataset.walletMode; if(walletMode==='withdraw'&&walletChannel==='QRPH')walletChannel='GCash';if(walletMode==='deposit'&&walletChannel==='BANK')walletChannel='GCash';walletAmount=null;walletResume=false;navigate(`/wallet?mode=${walletMode}&channel=${walletChannel}`);});
     page.querySelectorAll('[data-wallet-channel]').forEach(button=>button.onclick=()=>{walletChannel=button.dataset.walletChannel;walletAccount='';walletAmount=null;walletResume=false;navigate(`/wallet?mode=${walletMode}&channel=${walletChannel}`);});
     page.querySelectorAll('[data-wallet-amount]').forEach(button=>button.onclick=()=>{if(!signed){walletOrigin=true;navigate('/login');return;}walletAmount=Number(button.dataset.walletAmount);walletQty=1;walletBonus=true;if(walletMode==='deposit'&&!accountStatus.kycApproved)walletDepositKyc();else walletConfirm();});
@@ -719,7 +782,7 @@
       card.querySelector('.ui-close').onclick=walletConfirm;const input=card.querySelector('input');keyboard.configure(input,'preview-numeric',{container:overlay});input.onfocus=input.onclick=()=>{if(!keyboard.restoring)keyboard.open(input,{kind:'preview-numeric',container:overlay});};
       card.querySelector('.wallet-verify').onclick=()=>{if(!/^\d{6}$/.test(input.value)){card.querySelector('.form-error').textContent='Enter your 6-digit wallet password.';return;}if(input.value!==walletCode){card.querySelector('.form-error').textContent='Incorrect wallet password.';return;}walletSubmitWithdrawal(total);};return;
     }
-    walletResult('Deposit',total);
+    walletDepositSuccess(total);
   }
   function walletSubmitWithdrawal(total) {
     const button = card.querySelector('.wallet-verify');
@@ -734,9 +797,19 @@
     closeDialog();
     toast('Withdrawal submitted successfully');
   }
-  function walletResult(title,total) {
-    shell(title,`<div class="wallet-result"><strong>${walletMoney(total)}</strong><p>${walletChannel}</p><p>Payment preview ready. No real payment is created.</p></div><button class="ui-btn primary wallet-finish">Done</button>`);
-    card.querySelector('.wallet-finish').onclick=()=>{walletAmount=null;closeDialog();};
+  function walletDepositSuccess(total) {
+    const previousBalance = walletBalance;
+    walletBalance += total;
+    walletAmount = null;
+    shell('Deposit', `<div class="wallet-result">
+      <p role="status">Payment successful!</p>
+      <strong>${walletMoney(total)}</strong>
+      <p>${walletChannel}</p>
+    </div><button type="button" class="ui-btn primary wallet-finish">Done</button>`);
+    pendingLobbyBalance ??= previousBalance;
+    animateWalletBalance(stage.querySelector('.wallet-balance b'), previousBalance, walletBalance);
+    stage.querySelector('.balance').setAttribute('aria-label', `余额 ${balanceFormat.format(walletBalance)} 比索`);
+    card.querySelector('.wallet-finish').onclick = () => closeDialog();
   }
   let bagTab = 'available', bagTimer;
   const bagExpiry = Date.now() + (4 * 86400 + 17 * 3600 + 43 * 60) * 1000;
@@ -795,7 +868,7 @@
   }
   let promoIndex = 0, depositIndex = 0;
   function cashback() {
-    shell('Daily Cashback Rewards', `<div class="confirm-actions cashback-periods" aria-label="Cashback period">
+    shell('Daily 1% Unlimited Rebate!', `<div class="confirm-actions cashback-periods" aria-label="Cashback period">
       <button type="button" class="ui-btn primary" aria-pressed="true">Today</button>
       <button type="button" class="ui-btn" aria-pressed="false">Yesterday</button>
     </div>
@@ -818,8 +891,8 @@
         button.setAttribute('aria-pressed', String(button === selected));
       });
       payout.textContent = selected === periods[0]
-        ? 'Data updates every 10 minutes. Bonuses will be distributed the following day at 2 PM.'
-        : 'Cashback Bonus will be distributed at 2 PM.';
+        ? 'Data updates every 10 minutes. Bonuses will be distributed the following day at 4 AM.'
+        : 'Cashback Bonus will be distributed at 4 AM.';
       table.setAttribute('aria-label', selected.textContent + ' cashback');
     };
     selectPeriod(periods[0]);
@@ -938,7 +1011,7 @@
     clearInterval(bagTimer);
     document.querySelectorAll('.support-page').forEach(page => page.remove());
     stage.querySelectorAll('.secondary-page').forEach(page => page.remove());
-    const route = location.hash.slice(1);
+    const route = routeHash().slice(1);
     if (waitForGuestLobby(route)) return;
     if(walletOrigin && route.startsWith('/account') && route !== '/account/kyc') walletPage();
     if (route === '/cashback') cashback();
@@ -971,6 +1044,10 @@
       const item = menuItems.find(([slug]) => route === '/account/' + slug);
       if (item) { accountSection = item[0]; account(); } else closeDialog(false);
     }
+    if ((!route || route === '/') && pendingLobbyBalance !== undefined) {
+      animateWalletBalance(stage.querySelector('.balance-value'), pendingLobbyBalance, walletBalance);
+      pendingLobbyBalance = undefined;
+    }
     if (showLoginNotice) { showLoginNotice = false; loginNotice(); }
   }
   document.querySelector('.add-balance').onclick = () => { walletResume=false; navigate('/wallet?mode=deposit'); };
@@ -985,7 +1062,20 @@
   overlay.onpointerdown = event => { backdropPress = event.target === overlay; };
   overlay.onclick = event => { if (event.target === overlay && backdropPress) { if(card?.classList.contains('wallet-flow'))card.querySelector('.ui-close').click();else dismiss(); } };
   document.addEventListener('keydown', event => {
-    if (stage.closest('[hidden]') || !overlay.classList.contains('open')) return;
+    if (stage.closest('[hidden]')) return;
+    if (!overlay.classList.contains('open')) {
+      if (!gameWalletRoute) return;
+      if (event.key === 'Escape') { event.preventDefault(); closeGameWallet(); }
+      if (event.key === 'Tab') {
+        const buttons = [...stage.querySelectorAll('.wallet-page button')];
+        const boundary = event.shiftKey ? buttons.at(0) : buttons.at(-1);
+        if (document.activeElement === boundary) {
+          event.preventDefault();
+          (event.shiftKey ? buttons.at(-1) : buttons.at(0))?.focus();
+        }
+      }
+      return;
+    }
     if (event.key === 'Escape') { event.preventDefault(); if(card?.classList.contains('wallet-flow'))card.querySelector('.ui-close').click();else dismiss(); }
     if (event.key !== 'Tab') return;
     const nodes = [...overlay.querySelectorAll('button:not(:disabled),input,a[href]')].filter(node => node.getClientRects().length);
@@ -994,6 +1084,17 @@
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
   });
   document.addEventListener('fullscreenchange', () => { const toggle = overlay.querySelector('#fullscreen-switch'); if (toggle) toggle.checked = Boolean(document.fullscreenElement); });
-  window.addEventListener('hashchange', renderRoute);
+  stage.addEventListener('filplay:game-deposit', () => {
+    stage.classList.add('game-wallet-open');
+    stage.querySelector('.detail').inert = true;
+    walletOrigin = walletResume = false;
+    walletAmount = null;
+    gameWalletRoute = '/wallet?mode=deposit';
+    renderRoute();
+  });
+  window.addEventListener('hashchange', () => {
+    if (gameWalletRoute) closeGameWallet(false);
+    else renderRoute();
+  });
   renderRoute();
 })();

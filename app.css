@@ -420,7 +420,7 @@
 .wallet-modes button:after,.wallet-channels button:after,.wallet-quantity button:after{content:"";position:absolute;min-height:44px;min-width:44px;inset:50% auto auto 50%;width:100%;height:100%;transform:translate(-50%,-50%)}
 @media(orientation:portrait){
  .prototype:has(.wallet-page) .portrait-tip{display:none}
- .stage:has(.wallet-page){position:absolute;left:50%;top:50%;width:100dvh;height:100vw;aspect-ratio:auto;transform:translate(-50%,-50%) rotate(90deg)}
+ .stage:not(.game-wallet-open):has(.wallet-page){position:absolute;left:50%;top:50%;width:100dvh;height:100vw;aspect-ratio:auto;transform:translate(-50%,-50%) rotate(90deg)}
  .stage:has(.wallet-page) .ui-overlay.open{position:absolute;inset:0;padding:0}
  .stage:has(.wallet-page) .ui-card.wallet-flow{max-height:92%}
 }
@@ -516,8 +516,8 @@
   font: 900 max(16px, 2.1cqw)/1 var(--fp-font);
   text-shadow: 0 1px #fff4a0;
 }
-.ui-overlay[data-dialog="Daily Cashback Rewards"] .ui-card { width: min(88%, 940px); }
-.ui-overlay[data-dialog="Daily Cashback Rewards"] .ui-card-header {
+.ui-overlay[data-dialog="Daily 1% Unlimited Rebate!"] .ui-card { width: min(88%, 940px); }
+.ui-overlay[data-dialog="Daily 1% Unlimited Rebate!"] .ui-card-header {
   background: linear-gradient(#ff8842, #e84016);
 }
 .cashback-periods { margin-bottom: 8px; }
@@ -544,7 +544,7 @@
   margin: 8px auto 0;
 }
 
-.ui-overlay[data-dialog="Daily Cashback Rewards"] h2 {
+.ui-overlay[data-dialog="Daily 1% Unlimited Rebate!"] h2 {
   font-size: max(18px, 3cqw);
   font-style: italic;
   white-space: normal;
@@ -561,3 +561,27 @@
   font: 800 max(11px, 1.3cqw)/1.3 var(--fp-font);
 }
 .cashback-table { border-radius: 10px 10px 0 0; }
+
+.deposit-icon{background:var(--fp-gold-surface)}
+.deposit-icon img{width:24px;height:24px}
+.game-wallet-open::after{content:"";position:absolute;inset:0;z-index:4;background:#1a0a09a8;pointer-events:none}
+.game-wallet-open .wallet-page{inset:4% 6%;border:2px solid var(--fp-cream);border-radius:14px;overflow:hidden}
+.game-wallet-open .wallet-page .secondary-header{min-height:44px;padding-right:0}
+.game-wallet-close .ui-icon{width:22px;height:22px}
+.game-wallet-open .wallet-channels{left:5%;top:max(44px,5cqw)}
+.game-wallet-open .wallet-layout{top:calc(max(44px,5cqw) + max(36px,4cqw))}
+.game-wallet-open .wallet-channels{height:max(36px,4cqw)}
+@media(orientation:portrait){
+ .game-wallet-open .wallet-page{inset:10% 12px}
+ .game-wallet-open .wallet-page .secondary-header h2{font-size:18px}
+ .game-wallet-open .wallet-channels .ui-btn{width:76px;font-size:12px}
+ .game-wallet-open .wallet-channels img{width:auto;height:16px}
+ .game-wallet-open .wallet-grid{width:100%;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:none;grid-auto-flow:row;gap:8px}
+ .game-wallet-open .wallet-grid .wallet-amount-card{width:100%;height:auto;aspect-ratio:1/1.15}
+ .game-wallet-open .wallet-price,.game-wallet-open .wallet-free{font-size:12px}
+ .game-wallet-open .ui-overlay[data-dialog] .ui-card.wallet-flow{width:min(92%,360px)}
+}
+
+.wallet-result p{font-size:max(14px,1.35cqw)}
+.wallet-result strong{font-size:max(18px,2.6cqw)}
+.wallet-balance b,.balance-value{font-variant-numeric:tabular-nums}
